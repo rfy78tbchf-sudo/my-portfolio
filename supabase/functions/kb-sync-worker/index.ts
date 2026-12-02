@@ -306,6 +306,17 @@ function attachNativePrices(holdings:any[],nativeRaw:any,observedAt:string) {
 function assertCompleteBalance(domestic:any,overseas:any) {
   const d=domestic?.dataBody,o=overseas?.dataBody;
   const finite=(v:any)=>v!==null&&v!==undefined&&String(v).trim()!==""&&/^[-+]?[0-9]+(?:\.[0-9]+)?$/.test(String(v).replace(/,/g,"").trim())&&Number.isFinite(Number(String(v).replace(/,/g,"")));
+  // Optional values may be unknown, but malformed present values must not pass
+  // through nOrNull -> n as zero and overwrite the previous observation.
+  const optionalNumbers=(r:any,fields:string[],rate:string)=>{
+    for(const key of [...fields,rate]){
+      const v=r[key];
+      if(v===null||v===undefined||(typeof v==="string"&&v.trim()===""))continue;
+      const value=typeof v==="string"&&key===rate?v.trim().replace(/%$/,""):v;
+      if((typeof v!=="number"&&typeof v!=="string")||!finite(value))
+        throw new Error("BALANCE_OPTIONAL_FIELD_INVALID_"+key);
+    }
+  };
   if(!d||!o||!Array.isArray(d.Record1)||!Array.isArray(o.Record2))throw new Error("BALANCE_RESPONSE_INCOMPLETE");
   for(const key of ["nt_asts_val_amt","val_amt_sum","dy_tfnd","fcrncy_tfnd_krw_exch_amt","byng_amt_sum","val_pl_sum"])
     if(!finite(d[key]))throw new Error("BALANCE_SUMMARY_MISSING_"+key);
@@ -318,6 +329,7 @@ function assertCompleteBalance(domestic:any,overseas:any) {
     if(!r||!String(r.is_cd||"").trim())throw new Error("BALANCE_DOMESTIC_POSITION_INCOMPLETE");
     const cur=String(r.crncy_cd||"").trim().toUpperCase();
     if(cur&&cur!=="KRW")continue; // Detailed foreign rows are checked below.
+    optionalNumbers(r,["byng_avr_prc","now_prc","val_pl"],"val_yld");
     const quantities=quantityFields.map(k=>r[k]).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="");
     if(!quantities.length||quantities.some(v=>!finite(v)||n(v)<0)||!finite(r.val_amt))
       throw new Error("BALANCE_DOMESTIC_POSITION_INCOMPLETE");
@@ -343,6 +355,7 @@ function assertCompleteBalance(domestic:any,overseas:any) {
   const keys=new Set();
   for(const r of o.Record2){
     if(!r||!String(r.is_cd||"").trim()||!finite(r.frgn_hld_q_p6)||!finite(r.krw_val_amt)||!finite(r.std_exch_r)||n(r.std_exch_r)<=0)throw new Error("BALANCE_POSITION_INCOMPLETE");
+    optionalNumbers(r,["byng_avr_prc_p4","now_prc_p4"],"yld");
     // Active rows are persisted with official P&L. Missing/invalid P&L must
     // never pass through n() as a confirmed zero and replace prior evidence.
     if((n(r.frgn_hld_q_p6)!==0||n(r.krw_val_amt)!==0)&&!finite(r.krw_exch_val_pl))

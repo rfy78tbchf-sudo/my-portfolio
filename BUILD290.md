@@ -1,0 +1,9 @@
+# Build290 — reject malformed optional balance values before replacement
+
+The balance normalizers use nOrNull for average cost, price, domestic P&L and return rates. Missing values were retained as null, but malformed present values could pass through n() as zero. Required quantity and valuation checks did not cover these optional fields.
+
+Balance validation now rejects malformed present values before normalization, native balance requests or any storage RPC. Missing values remain unknown, explicit zero remains zero, signed decimal precision is retained, and the existing terminal percent notation remains accepted for return-rate fields only. The general parser and history/quote paths are unchanged. An invalid mixed response preserves the previous observation.
+
+The synthetic regression demonstrates 56 unsafe snapshot writes on Build289 and zero storage calls after the fix. Literal expected values cover missing fields, explicit zeros, signed decimals, comma notation and rates. Existing domestic balance, position evidence, foreign P&L, history-page and foreign trade-gross tests pass locally. The regression runs through the existing foreign-P&L CI entry point; no workflow or schedule is added. Production optional fields were inspected read-only; this finding does not assert that malformed fields have occurred in production.
+
+Pages remains Build282. Whole-account A/B, native-currency cash/FX, ISA opening evidence and unexplained component differences remain incomplete. Normal collection after deployment must be distinguished from synthetic tests. Physical iPhone behavior is not verified. Finalized monthly records and the original baseline are untouched. Build282 already displays monthly source dates and separates closing from financial verification; an auditable monthly amendment mechanism still needs a separately authorized policy.

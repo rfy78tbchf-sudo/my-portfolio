@@ -32,3 +32,4 @@ for(const [raw,expected] of [['-130',-0.1],['0',0],['130',0.1]]){
 }
 const empty=await run(undefined,true);assert.equal(empty.error,undefined);assert.equal(empty.saved,undefined,'explicit empty row remains ignored');
 console.log('PASS: seven incomplete foreign P&L responses save nothing; literal loss/zero/gain retain expected USD values and six RPCs');
+await import('./build290_optional_balance.mjs');
