@@ -32,3 +32,4 @@ assert.equal(fx.transactions[0].net_amount,-130000);assert.equal(fx.cashFlows.le
 const again=normalize(base);assert.equal(again.transactions.length,1);assert.equal(again.transactions[0].external_id,buy.external_id);
 assert.equal(again.transactions[0].gross_amount,-1000);assert.equal(again.transactions[0].net_amount,-1002.5);
 console.log('PASS: independent trade gross and settled cash; fixed 193.50 round trip; missing gross rejected; FX/internal flow and resync identity preserved');
+await import('./build291_fx_cash_currency.mjs');

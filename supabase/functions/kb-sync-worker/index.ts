@@ -803,9 +803,20 @@ function normalizeLedger(rows:any[],master:Record<string,MasterRow>={}){
     const market=isKr?"KRX":String(mm?.market||rawMarket||"UNKNOWN");
     const foreignAmount=n(r?.fcrncy_amt);
     const wonAmount=n(r?.ec_amt);
+    // SWQA cash-coded FX rows record the KRW cash leg in ec_amt. Debt
+    // repayments can consume almost all converted proceeds, so its ratio to
+    // fcrncy_amt is not an exchange rate and cannot identify the currency.
+    const cashDirection=String(r?.dl_typ_cd||'').trim();
+    const wonCashFx=type==='fx'&&!rawStd&&['01','02'].includes(cashDirection);
+    if(wonCashFx){
+      const rawWon=typeof r?.ec_amt==='string'||typeof r?.ec_amt==='number'
+        ?String(r.ec_amt).replace(/,/g,'').trim():'';
+      if(!/^[+]?[0-9]+(?:\.[0-9]+)?$/.test(rawWon)||!Number.isFinite(Number(rawWon)))
+        throw new Error('LEDGER_FX_WON_CASH_MISSING');
+    }
     const conversionRatio=foreignAmount?Math.abs(wonAmount/foreignAmount):0;
-    const isWonFx=type==="fx" && foreignAmount!==0
-      && conversionRatio>=500 && conversionRatio<=3000;
+    const isWonFx=wonCashFx||(type==="fx" && foreignAmount!==0
+      && conversionRatio>=500 && conversionRatio<=3000);
     const isWonCashFlow=(type==="deposit"||type==="withdrawal"||type==="tax"
       ||type==="interest"||type==="other")
       && !String(r?.crncy_clsf_nm||"").trim() && foreignAmount===0;
@@ -848,7 +859,8 @@ function normalizeLedger(rows:any[],master:Record<string,MasterRow>={}){
     const externalId=`KB:SWQA2301:${String(r.dl_dt)}:${seq}`;
     const summaryText=String(r?.smry_nm||"");
     const isTaxRefund=type==="tax" && /환급|입금/.test(summaryText);
-    const fxDirection=type==="fx" && /출금/.test(summaryText)?"withdrawal":
+    const fxDirection=wonCashFx?(cashDirection==='02'?'withdrawal':'deposit'):
+      type==="fx" && /출금/.test(summaryText)?"withdrawal":
       type==="fx" && /입금/.test(summaryText)?"deposit":type;
     const otherCashDirection=type==="other" && /공모불입 출금|공모추가납입 출금/.test(summaryText)
       && String(r?.dl_typ_cd||"").trim()==="02"?"withdrawal":fxDirection;
